@@ -27,10 +27,12 @@ import pk_types as pk
 import manifest_unmarshalled as mfu
 import wanted_sync as ws
 import server_util as su
-import util
 import bencode as benc
+import metadata
+import naming
 
 BENCODE = 'application/x-pybak-bencode'  # our hacked bencoding.
+
 
 # ----------------------------------------
 # config
@@ -58,45 +60,33 @@ app = fa.FastAPI()
 # ----------------------------------------
 
 
-def bencode_response(value: benc.PpyBValue, status_code: int) -> fa.Response:
-    return fa.Response(content=benc.bencode(value), status_code=status_code, media_type=BENCODE)
+def update_metadata(canonical, entry, system_metadata, N):
+    md = metadata.Metadata(canonical, entry['md5'], entry['length'], N)
+    md.save_entry(entry, system_metadata)
+    ppy.prnt(str(md))
 
 
-def error_response(message: str, status_code: int) -> fa.Response:
-    body: benc.PpyBDict = {}
-    benc.bd_add(body, 'error', message.encode('ascii', 'replace'))
-    return bencode_response(body, status_code)
-
-
-def update_metadata(croot, system_metadata, lstat, stat):
-    metadata_filename = util.metadata_filename_for(croot)
-
-
-def calculate_offset(croot, length):
-    print('offset_wanted', croot)
-    if not os.path.exists(croot):
-        return 0
-    sofar = os.path.getsize(croot)
-    print('offest_wanted: sofar', sofar, croot)
-    if sofar < length:
-        return sofar
-    if sofar > length:
-        ppy.prntlog(ppy.PPY_ERROR,
-                    'ERROR: our local file is bigger than the client\'s.')
-        return -1
-    # we assume the md5 was already checked upon first completion.
-    return None
-
-
-def offset_wanted(system_metadata, md5, length, lstat, stat):
-    cpath = su.canonical_path_for(md5, length)
-    update_metadata(cpath, system_metadata, lstat, stat)
+def offset_wanted(canonical, entry, system_metadata):
+    def calculate_offset(cpath, length):
+        if not os.path.exists(cpath):
+            return 0
+        sofar = os.path.getsize(cpath)
+        print('calculate_offset: sofar', sofar, length, cpath)
+        if sofar < length:
+            return sofar
+        if sofar > length:
+            ppy.prntlog(ppy.PPY_ERROR, 'ERROR: local file is bigger than the client\'s.')
+            return -1
+        return None
+    md5 = entry['md5']
+    length = entry['length']
+    cpath = su.canonical_path_for(canonical, md5, length)
     offset_wanted = calculate_offset(cpath, length)
     print('offset_wanted', offset_wanted, md5)
     return offset_wanted
 
 
-def wanted_for(manifest: mfu.ManifestUnmarshalled) -> ws.WantedSync:
+def wanted_for(canonical, manifest: mfu.ManifestUnmarshalled) -> ws.WantedSync:
     """Which of the manifest's files the server wants, and from which offset.
     todo:
     - look each md5_length up in the store: skip content that is complete,
@@ -105,22 +95,28 @@ def wanted_for(manifest: mfu.ManifestUnmarshalled) -> ws.WantedSync:
     - save manifest metadata for brose use.
     """
     wanted = ws.WantedSync()
+    system_metadata = manifest.system_metadata
     for entry in manifest.entries:
-        md5 = entry['md5']
-        length = entry['length']
-        lstat = entry['lstat']
-        stat = entry['stat']  # could be None.
-        print("wanted_for", md5, length)
-        offset = offset_wanted(
-            manifest.system_metadata,
-            md5,
-            length,
-            lstat,
-            stat
-        )
+        su.assertNotNone(lambda: entry['md5'], 'md5')
+        su.assertEq(lambda: len(entry['md5']), 32, '"md5" length')
+
+        su.assertEq(
+            lambda: type(entry['length']),
+            type(0),
+            'invalid type of length'
+            )
+        if entry['length'] < 0:
+            raise Exception('invalid "length" %s' % str(entry))
+
+        if len(entry['hex_path_list']) <= 0:
+            raise Exception('invalid "hex_path_list" %s' % str(entry))
+
+        N = naming.make_naming(entry['naming_kind'])
+
+        update_metadata(canonical, entry, manifest.system_metadata, N)
+        offset = offset_wanted(canonical, entry, manifest.system_metadata)
         if (offset is not None):
-            # todo: update metadata on the files using decoded path.
-            wanted.add_file(md5, length, pk.PkOffset(offset))
+            wanted.add_file(entry['md5'], entry['length'], pk.PkOffset(offset))
     return wanted
 
 
@@ -133,12 +129,27 @@ def save_chunk(headers, chunk):
     print('save_chunk', 'TODO', headers)
 
 
+#----------------------------------------
+
+def bencode_response(value: benc.PpyBValue, status_code: int) -> fa.Response:
+    return fa.Response(
+        content=benc.bencode(value),
+        status_code=status_code,
+        media_type=BENCODE
+        )
+
+def error_response(message: str, status_code: int) -> fa.Response:
+    body = {'error': message.encode('ascii', 'replace')}
+    return bencode_response(body, status_code)
+
+#----------------------------------------
+
 @app.post("/query")
 async def post_sync(request: fa.Request) -> fa.Response:
     body = await request.body()
     try:
         manifest = mfu.ManifestUnmarshalled(body)
-        wanted = wanted_for(manifest)
+        wanted = wanted_for(canonical, manifest)
     except (ValueError, TypeError, KeyError) as e:
         import traceback
         print(str(e))

@@ -78,7 +78,6 @@ ASCII_PATH='ascii_path'
 # various previous 'new' schemas in reverse chronological oder:
 #
 # (2) new metadata schema is a dict of the form:
-# https://bitbucket.org/raould/pybak/src/f37cb029d5e0?at=default
 # { hostname =>
 #  { path =>
 #     -- augh, the type here is still inconsistent in the extant files!
@@ -87,8 +86,7 @@ ASCII_PATH='ascii_path'
 #     EXE_KEY => is_executable }
 # } }
 #
-# (1)
-# https://bitbucket.org/raould/pybak/src/f590947e7d5c?at=default
+# (1) old format:
 # metadata is a dict of the form:
 # { hostname => { path => last_updated_timestamp } }
 

@@ -59,21 +59,22 @@ def open_for_read_T(path_list, target_stat, N):
     except (OSError, IOError):
         return (None, None, 'error', util.current_errno())
     try:
-        st = os.fstat(fd)
+        fst = os.fstat(fd)
     except (OSError, IOError):
         err = util.current_errno()
         os.close(fd)
         return (None, None, 'error', err)
-    if not stat.S_ISREG(st[stat.ST_MODE]) or not is_safe_stat(st, target_stat):
+    if not stat.S_ISREG(fst[stat.ST_MODE]) or not is_safe_stat(fst, target_stat):
         os.close(fd)
-        return (None, st, 'changed', None)
-    return (os.fdopen(fd, 'rb'), st, None, None)
+        return (None, fst, 'changed', None)
+    return (os.fdopen(fd, 'rb'), fst, None, None)
+
 def open_for_read(path_list, target_stat, N):
     # type: (pk.PkOsPath[pk.PkOsName], pk.PkStat, pk.PkNamingP[pk.PkOsName]) -> pk.PkOpened
     t = open_for_read_T(path_list, target_stat, N)
     return {
         'fp': t[0],
-        'st': t[1],
+        'fst': t[1],
         'state': t[2],
         'err': t[3]
         }

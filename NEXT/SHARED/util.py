@@ -17,6 +17,30 @@ MANIFEST_SYSTEM_METADATA_KEY = 'system_metadata'
 MANIFEST_ENTRIES_KEY = 'entries'
 
 # ----------------------------------------
+
+def ihp(d, k):
+    try:
+        return k[d]
+    except:
+        return None
+
+# ----------------------------------------
+
+def ensure_kv(d, k, v):
+    if k not in d:
+        d[k] = v
+    tv = type(v)
+    te = type(d[k])
+    if tv != te:
+        raise TypeError('value %s != requested %s' % (tv, te))
+    return d[k]
+
+def upsert(d, p, k, v):
+    ensure_kv(d, p, {})
+    d[p][k] = v
+    return d[p][k]
+
+# ----------------------------------------
 # support MD5 file hashing.
 try:
     # portapy_pragma ALLOW_MODULE

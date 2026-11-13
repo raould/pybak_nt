@@ -1,7 +1,7 @@
 import os
 
 CHECKSUM_SLIT_LENGTH = 2
-METADATA_JSON_EXT = 'mdj'
+METADATA_JSON_EXT = 'mdj2' # yet another new version of metadata.
 
 
 def get_data_path_list(checksum):
@@ -20,5 +20,22 @@ def canonical_path_for(croot, md5, length):
     return cpl
 
 
-def metadata_filename_for(croot):
-    return '%s.%s' % (croot, METADATA_JSON_EXT)
+def metadata_filename_for(cpath):
+    return '%s.%s' % (cpath, METADATA_JSON_EXT)
+
+
+def assertEq(fn, expected, msg):
+    v = fn()
+    if v != expected:
+        raise Exception('assertion failed: %s (%s != %s)' % (msg, v, expected))
+
+def assertNone(fn, msg):
+    v = fn()
+    if v is not None:
+        raise Exception('assertion failed: %s (%s was not None)' % (msg, v))
+
+def assertNotNone(fn, msg):
+    v = fn()
+    if v is None:
+        raise Exception('assertion failed: %s (%s was None)' % (msg, v))
+    

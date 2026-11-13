@@ -424,7 +424,7 @@ def make_PK_WIN_UTF8():
     return BytesNaming(PK_WIN_UTF8, 0, _argv_to_bytes)
 
 
-def _choose_namingid():
+def _choose_kind():
     enc = _interpreter_name_codec()
     win32 = _has_win32_core()
     if enc is None:
@@ -442,20 +442,20 @@ def _choose_namingid():
     return PK_NATIVE_BYTES
 
 
-def make_naming(namingid):
-    if namingid == PK_WIN_CODEPAGE:
+def make_naming(kind):
+    if kind == PK_WIN_CODEPAGE:
         return make_PK_WIN_CODEPAGE()
-    if namingid == PK_NATIVE_BYTES:
+    if kind == PK_NATIVE_BYTES:
         return make_PK_NATIVE_BYTES()
-    if namingid == PK_WIN_UTF16LE:
+    if kind == PK_WIN_UTF16LE:
         return make_PK_WIN_UTF16LE()
-    if namingid == PK_WIN_UTF8:
+    if kind == PK_WIN_UTF8:
         return make_PK_WIN_UTF8()
-    raise Exception('no such kind supported (%s)' % namingid)
+    raise Exception('no such kind supported (%s)' % kind)
 
 
 def choose_naming():
-    namingid = _choose_namingid()
-    naming = make_naming(namingid)
+    kind = _choose_kind()
+    naming = make_naming(kind)
     ppy.prnt('naming', str(naming))
     return naming

@@ -13,13 +13,13 @@ def system_metadata(N):  # todo: implement in metadata_unmarshall
     """What is true for every entry of a manifest from this client: the naming
     strategy and the facts about the client (display hints for the server)."""
     header = {}
+    header['hostname'] = N.hostname
     header['name_kind'] = N.kind
     header['fs_codec'] = N.fs_codec
     header['fs_errors'] = N.fs_errors
     header['locale_codec'] = N.locale_codec
     header['platform'] = N.platform
     header['python'] = N.python
-    header['hostname'] = N.hostname
     if N.win32:
         is_win32 = 1
     else:
@@ -51,6 +51,8 @@ class Manifest:
         return '%s%s%s' % (pre, util.SEP, key)
 
     def add_stat(self, md, st):
+        if st is None:
+            return
         """os.stat/lstat result -> dict, portable from Python 2.0 to 3.x."""
         md['mode'] = st[stat.ST_MODE]
         md['ino'] = st[stat.ST_INO]
@@ -60,12 +62,12 @@ class Manifest:
 
         # Indexing gives integer seconds on every version (only the st_mtime attribute
         # can be a float); int() makes that explicit, since bencode has no floats.
-        md['mtime'] = int(st[stat.ST_MTIME])
-        md['ctime'] = int(st[stat.ST_CTIME])
+        md['m_time'] = int(st[stat.ST_MTIME])
+        md['c_time'] = int(st[stat.ST_CTIME])
 
         mtime_ns = getattr(st, 'st_mtime_ns', None)       # 3.3+
         if mtime_ns is not None:
-            md['mtime_ns'] = mtime_ns
+            md['m_time_ns'] = mtime_ns
         for name in ('st_blocks', 'st_file_attributes'):
             value = getattr(st, name, None)
             if value is not None:
@@ -75,21 +77,15 @@ class Manifest:
         # floats, so send whole seconds, or nanoseconds where Python has them.
         birth_ns = getattr(st, 'st_birthtime_ns', None)      # 3.12+
         if birth_ns is not None:
-            md['birthtime_ns'] = birth_ns
+            md['birth_time_ns'] = birth_ns
         birth = getattr(st, 'st_birthtime', None)
         if birth is not None:
-            md['birthtime'] = int(birth)
+            md['birth_time'] = int(birth)
 
-    def add_meta_stats(self, e, file_metadata):
-        lsd = {}
-        self.add_stat(lsd, file_metadata['lstat'])
-        e['lstat'] = lsd
-
-        st = file_metadata['stat']
-        if st is not None:
-            sd = {}
-            self.add_stat(sd, st)
-            e['stat'] = sd
+    def add_meta_stats(self, e, fst):
+        fsd = {}
+        self.add_stat(fsd, fst)
+        e['stat'] = fsd
 
     # "everything is a file" ha ha.
     def add_file(self, path_list, classification, N):
@@ -98,29 +94,31 @@ class Manifest:
         ppy.prnt('path', N.os_join_path(path_list))
         try:
             target = classification['target']
-            lst = classification['lst']
-            if target is None or lst is None:
-                raise IOError("no stat for a file classified as readable")
+            if target is None:
+                raise IOError("missing stat for a 'readable' file %s" % str(path_list))
+
+            # md5.
             opened = cu.open_for_read(path_list, target, N)
             fp = opened['fp']
-            st = opened['st']
-            if fp is None or st is None:
-                raise IOError("could not read file: %s errno %s" %
-                              (opened['state'], opened['err']))
+            fst = opened['fst']
+            if fp is None:
+                raise IOError("could not read file: %s errno %s" % (opened['state'], opened['err']))
+            if fst is None:
+                raise IOError("could not stat file: %s errno %s" % (opened['state'], opened['err']))
             try:
                 md5, length = util.md5_and_length(fp, 8192)
             finally:
                 fp.close()
             ppy.prnt('length', length, 'md5', md5)
+
+            # the entry, including file system stats.
             e = {
+                'naming_kind': N.kind,
                 'md5': md5,
                 'length': length,
-                'hex_path': util.to_wire_path_list(path_list, N),
+                'hex_path_list': util.to_wire_path_list(path_list, N),
             }
-            file_metadata = {'lstat': lst, 'stat': None}
-            if lst != st:
-                file_metadata['stat'] = st
-            self.add_meta_stats(e, file_metadata)
+            self.add_meta_stats(e, fst)
             self.entries.append(e)
         except (IOError, OSError):  # PermissionError
             traceback.print_exc()

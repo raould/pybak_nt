@@ -115,7 +115,7 @@ def sync_manifest(manifest, server_addr, N):
             ppy.prntlog(ppy.PPY_WARN, 'no entry in the manifest for (%s, %s)' % (
                 w['md5'], w['length']))
         else:
-            sync_one(util.from_wire_path_list(me['hex_path'], N),
+            sync_one(util.from_wire_path_list(me['hex_path_list'], N),
                      w['offset'],
                      chunk_sender,
                      _PYB_CHUNK_SIZE,
@@ -179,29 +179,32 @@ def kind_for_target_error(err):
     return 'error'
 
 
+def classify_entry_T(path_list, N):
+    # type: (pk.PkOsPath[pk.PkOsName], pk.PkNamingP[pk.PkOsName]) -> pk.PkTuple[str, pk.PkOptional[pk.PkStat], pk.PkOptional[pk.PkStat], pk.PkOptional[int]]
+    """Return (kind, lstat_result, target_stat, errno) for one entry.
+    target_stat is what the crawler would read or descend into: the lstat
+    result for non-links, the followed os.stat result for links, and None
+    when a stat failed. errno is None unless a stat failed.
+    """
+    try:
+        lst = ppy.get_lstat()(N.os_join_path(path_list))
+    except (OSError, IOError):
+        err = util.current_errno()
+        return (kind_for_lstat_error(err), None, None, err)
+
+    mode = lst[stat.ST_MODE]
+    if not (is_link_mode(mode) or is_dir_reparse_point(lst)):
+        return (kind_of_mode(mode), lst, lst, None)
+
+    try:
+        target = os.stat(N.os_join_path(path_list))
+    except (OSError, IOError):
+        err = util.current_errno()
+        return (kind_for_target_error(err), lst, None, err)
+    return ('link-' + kind_of_mode(target[stat.ST_MODE]), lst, target, None)
+
 def classify_entry(path_list, N):
     # type: (pk.PkOsPath[pk.PkOsName], pk.PkNamingP[pk.PkOsName]) -> pk.PkEntryKind
-    def classify_entry_T(path_list, N):
-        # type: (pk.PkOsPath[pk.PkOsName], pk.PkNamingP[pk.PkOsName]) -> pk.PkTuple[str, pk.PkOptional[pk.PkStat], pk.PkOptional[pk.PkStat], pk.PkOptional[int]]
-        """Return (kind, lstat_result, target_stat, errno) for one entry.
-        target_stat is what the crawler would read or descend into: the lstat
-        result for non-links, the followed os.stat result for links, and None
-        when a stat failed. errno is None unless a stat failed.
-        """
-        try:
-            lst = ppy.get_lstat()(N.os_join_path(path_list))
-        except (OSError, IOError):
-            err = util.current_errno()
-            return (kind_for_lstat_error(err), None, None, err)
-        mode = lst[stat.ST_MODE]
-        if not (is_link_mode(mode) or is_dir_reparse_point(lst)):
-            return (kind_of_mode(mode), lst, lst, None)
-        try:
-            target = os.stat(N.os_join_path(path_list))
-        except (OSError, IOError):
-            err = util.current_errno()
-            return (kind_for_target_error(err), lst, None, err)
-        return ('link-' + kind_of_mode(target[stat.ST_MODE]), lst, target, None)
     t = classify_entry_T(path_list, N)
     return {
         'kind': t[0],
@@ -391,8 +394,7 @@ def crawl_dir(root_path_list, root_key, allowed_devs, system_metadata, server_ad
         for entry in entries:
             entry_path_list = N.child(dir_path_list, entry)
             try:
-                classification = classify_and_decide(
-                    entry_path_list, allowed_devs, ancestors, N)
+                classification = classify_and_decide(entry_path_list, allowed_devs, ancestors, N)
                 action = classification['action']
                 ppy.prnt('???', action, N.os_join_path(entry_path_list))
                 if action == 'descend':
