@@ -1,5 +1,8 @@
 import portapy_sdk as ppy
 
+BENCODE = 'application/x-pybak-bencode'  # our hacked bencoding.
+
+
 # ---------------------------------------------------------------------------
 """bencode customized for pybak_nt, portable from Python 2.0 to 3.x.
     keys and values must be ascii strings or integers.

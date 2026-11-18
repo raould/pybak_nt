@@ -3,6 +3,8 @@ import portapy_sdk as ppy
 import pk_types as pk
 # portapy_pragma ALLOW_MODULE
 import bencode as benc
+# portapy_pragma ALLOW_MODULE
+import fspec
 
 
 class WantedSync:
@@ -12,10 +14,10 @@ class WantedSync:
         # type: () -> None
         self.entries = []
 
-    def add_file(self, md5, length, offset):
+    def add_file(self, fspec, offset):
         e = {}
-        e['md5'] = md5
-        e['length'] = length
+        e['md5'] = fspec.md5
+        e['length'] = fspec.length
         e['offset'] = offset
         self.entries.append(e)
 

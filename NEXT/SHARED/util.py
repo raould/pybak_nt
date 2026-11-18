@@ -20,7 +20,7 @@ MANIFEST_ENTRIES_KEY = 'entries'
 
 def ihp(d, k):
     try:
-        return k[d]
+        return d[k]
     except:
         return None
 

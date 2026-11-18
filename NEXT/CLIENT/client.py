@@ -11,7 +11,7 @@ import client_util as cu
 # portapy_pragma ALLOW_MODULE
 import util
 # portapy_pragma ALLOW_MODULE
-import manifest as mf
+import manifest as mfy
 # portapy_pragma ALLOW_MODULE
 import wanted_sync as ws
 # portapy_pragma ALLOW_MODULE
@@ -22,6 +22,8 @@ import smells
 import manifest as mf
 # portapy_pragma ALLOW_MODULE
 import manifest_unmarshalled as mfu
+# portapy_pragma ALLOW_MODULE
+import fspec
 
 _PYB_CHUNK_SIZE = 1024*1024
 _HTTP_TIMEOUT_SEC = 10
@@ -51,9 +53,12 @@ crawl TODOs:
 
 # ----------------------------------------
 
-
-def chunk_sender(path_list, chunk, offset, server_addr):
-    xheaders = [('offset', offset)]
+def chunk_sender(fspec, offset, path_list, chunk, server_addr):
+    xheaders = {
+        'md5': fspec.md5,
+        'length': fspec.length,
+        'offset': offset,
+        }
     ppy.prnt('>>> sending', offset, len(chunk), path_list, xheaders)
     http_client.post_data(
         server_addr[0],
@@ -65,7 +70,7 @@ def chunk_sender(path_list, chunk, offset, server_addr):
     )
 
 
-def sync_one(path_list, offset, sender, chunk_size, server_addr, N):
+def sync_one(fspec, offset, path_list, sender, chunk_size, server_addr, N):
     classified = classify_entry(path_list, N)
     target = classified['target']
     if (classified['kind'] != 'file' and classified['kind'] != 'link-file') or target is None:
@@ -85,7 +90,13 @@ def sync_one(path_list, offset, sender, chunk_size, server_addr, N):
             chunk = pk.PkFileBytes(f.read(chunk_size))
             if not chunk:
                 break
-            sender(path_list, chunk, pos, server_addr)
+            sender(
+                fspec,
+                pos,
+                path_list,
+                chunk,
+                server_addr
+            )
             pos = pk.PkOffset(pos + len(chunk))
     finally:
         f.close()
@@ -113,14 +124,18 @@ def sync_manifest(manifest, server_addr, N):
         me = manifest.get_entry(w['md5'], w['length'])
         if me is None:
             ppy.prntlog(ppy.PPY_WARN, 'no entry in the manifest for (%s, %s)' % (
-                w['md5'], w['length']))
+                w['md5'], w['length'])
+            )
         else:
-            sync_one(util.from_wire_path_list(me['hex_path_list'], N),
-                     w['offset'],
-                     chunk_sender,
-                     _PYB_CHUNK_SIZE,
-                     server_addr,
-                     N)
+            sync_one(
+                fspec.FSpec(me['md5'], me['length']),
+                w['offset'],
+                util.from_wire_path_list(me['hex_path_list'], N),
+                chunk_sender,
+                _PYB_CHUNK_SIZE,
+                server_addr,
+                N
+            )
 
 # ---------------------------------------------------------------------------
 

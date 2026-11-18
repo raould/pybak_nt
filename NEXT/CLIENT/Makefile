@@ -11,6 +11,13 @@ run3:
 	echo "psync-o-pathics.com/browse" > /tmp/test/abrowse.txt
 	PYTHONPATH=$(PYTHONPATH) python3 client.py /tmp/test 0.0.0.0
 
+.PHONY: run3trace
+run3trace:
+	mkdir -p /tmp/test
+	cp -r . /tmp/test
+	echo "psync-o-pathics.com/browse" > /tmp/test/abrowse.txt
+	PYTHONPATH=$(PYTHONPATH) python3 -m trace -t -C /tmp client.py /tmp/test 0.0.0.0
+
 .PHONY: check
 check:
 	export PORTAPY=$(PORTAPY) && \

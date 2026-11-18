@@ -1,7 +1,20 @@
 import os
+import fspec
 
 CHECKSUM_SLIT_LENGTH = 2
 METADATA_JSON_EXT = 'mdj2' # yet another new version of metadata.
+
+
+def logged(fn):
+    def wrapper(*args, **kwargs):
+        try:
+            print('enter', fn.__name__, args, kwargs)
+            res = fn(*args, **kwargs)
+            print('return', fn.__name__, res)
+        except:
+            print('fail', fn.__name__)
+            raise
+    return wrapper
 
 
 def get_data_path_list(checksum):
@@ -13,9 +26,9 @@ def get_data_path_list(checksum):
     return mids
 
 
-def canonical_path_for(croot, md5, length):
-    filename = '%s_%s' % (md5, length)
-    p = os.path.join(*get_data_path_list(md5))
+def canonical_path_for(croot, fspec):
+    filename = '%s_%s' % (fspec.md5, fspec.length)
+    p = os.path.join(*get_data_path_list(fspec.md5))
     cpl = os.path.join(croot, p, filename)
     return cpl
 

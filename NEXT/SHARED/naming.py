@@ -31,7 +31,8 @@ A strategy is one of two classes, each with exactly one name type:
   TextNaming    names are text: win-utf16le (Windows, Python 2.3-3.5).
 
 Both provide pk.PkNamingP: code above this module is written once, generic
-over pk.PkOsName, and mypy checks it for bytes and for text separately.
+over pk.PkOsName.
+
 Each class's own methods are typed with its one concrete type, so they are
 checked against the real os.listdir, os.path.join, ... with no casts. The
 logic the two share is in generic module functions (_listdir, ...).

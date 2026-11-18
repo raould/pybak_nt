@@ -2,6 +2,7 @@ import server_util as su
 import util as u
 import json
 import os
+import fspec
 
 LATEST_VERSION = "v1" # must start with 'v' to distinguish from older versions.
 
@@ -30,7 +31,7 @@ class Metadata():
         self.N = N
         self.mdj = { 'ver': LATEST_VERSION }
         cpath = su.canonical_path_for(
-            self.croot, self.md5, self.length
+            self.croot, fspec.FSpec(self.md5, self.length)
             )
         self.mpath = su.metadata_filename_for(cpath)
 

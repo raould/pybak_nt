@@ -44,7 +44,6 @@ class HttpError(Exception):
 
 
 def send_all(sock, data):
-    # type: (socket.socket, benc.PpyBytes) -> None
     """sock.sendall where it exists, else a send() loop."""
     sendall = getattr(sock, 'sendall', None)
     if sendall is not None:
@@ -67,22 +66,23 @@ def recv_until_eof(sock):
 
 
 def build_request(host, port, method, path, body, content_type, xheaders):
-    # type: (benc.PpyAsciiStr, int, benc.PpyAsciiStr, benc.PpyAsciiStr, benc.PpyBytes, benc.PpyAsciiStr) -> benc.PpyBytes
     """Request head + body as bytes. host, method, path, content_type: ASCII native str."""
     parts = []  # type: pk.PkList[benc.PpyAsciiStr]
-    parts.append('%s %s HTTP/1.0\r\n' % (method, path))
-    parts.append('Host: %s:%d\r\n' % (host, port))
-    parts.append('Content-Type: %s\r\n' % content_type)
-    parts.append('Content-Length: %d\r\n' % len(body))
     if xheaders is not None:
-        for xh in xheaders:
-            parts.append('%s: %s\r\n' % (xh[0], xh[1]))
-    parts.append('Connection: close\r\n\r\n')
-    head = ''.join(parts)
-    return benc.a2b(head) + body
+        for xk in xheaders.keys():
+            xv = xheaders[xk]
+            parts.append('%s: %s' % (xk, xv))
+    parts.append('%s %s HTTP/1.0' % (method, path))
+    parts.append('Host: %s:%d' % (host, port))
+    parts.append('Content-Type: %s' % content_type)
+    parts.append('Content-Length: %d' % len(body))
+    parts.append('Connection: close')
+    head = ('\r\n'.join(parts) + '\r\n\r\n').encode('ascii')
+    data = head + body
+    print('build_request', data)
+    return data
 
-
-def parse_response(data):
+def _parse_response(data):
     # type: (benc.PpyBytes) -> pk.PkHttpResponse
     """Raw response bytes -> {'status': int, 'headers': {lowercased bytes: bytes}, 'body': bytes}."""
     end = data.find(_HTTP_HEADER_END)
@@ -112,6 +112,12 @@ def parse_response(data):
         body = body[:length]
     return {'status': status, 'headers': headers, 'body': body}
 
+def parse_response(data):
+    try:
+        _parse_response(data)
+    except:
+        ppy.prntlog(PPY_ERROR, ppy.current_exception())
+        raise
 
 def http_request(host, port, method, path, body, content_type, timeout_seconds, xheaders):
     # type: (benc.PpyAsciiStr, int, benc.PpyAsciiStr, benc.PpyAsciiStr, benc.PpyBytes, benc.PpyAsciiStr, int) -> pk.PkHttpResponse
@@ -122,7 +128,7 @@ def http_request(host, port, method, path, body, content_type, timeout_seconds, 
         if settimeout is not None:
             settimeout(timeout_seconds)
         sock.connect((host, port))
-        request = build_request(
+        data = build_request(
             host,
             port,
             method,
@@ -131,22 +137,29 @@ def http_request(host, port, method, path, body, content_type, timeout_seconds, 
             content_type,
             xheaders
         )
-        send_all(sock, request)
-        data = recv_until_eof(sock)
+        send_all(sock, data)
+        recvd = recv_until_eof(sock)
     finally:
         sock.close()
-    return parse_response(data)
+    return parse_response(recvd)
 
 
-def post_data(host, port, path, value, timeout_seconds, xheaders=None):
-    # type: (benc.PpyAsciiStr, int, benc.PpyAsciiStr, benc.PpyBencoded, int) -> benc.PpyBencoded
+def post_data(host, port, path, data, timeout_seconds, xheaders=None):
     """POST data, return the reply's body. Non-200 raises HttpError."""
-    r = http_request(host, port, 'POST', path, value,
-                     'application/x-bencode', timeout_seconds, xheaders)
+    r = http_request(
+        host,
+        port,
+        'POST',
+        path,
+        data,
+        'application/x-bencode',
+        timeout_seconds,
+        xheaders
+    )
+    print('post_data', r)
     if r['status'] != 200:
-        raise HttpError("HTTP %d from %s: %r" %
-                        (r['status'], path, r['body'][:200]))
-    return benc.PpyBencoded(r['body'])
+        raise HttpError("HTTP %d from %s: %r" % (r['status'], path, r['body'][:200]))
+    return r['body']
 
 
 def post_data_bencoded(host, port, path, value, timeout_seconds, xheaders=None):
