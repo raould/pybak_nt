@@ -25,8 +25,8 @@ import manifest_unmarshalled as mfu
 # portapy_pragma ALLOW_MODULE
 import fspec
 
-_PYB_CHUNK_SIZE = 1024*1024
-_HTTP_TIMEOUT_SEC = 10
+PYB_CHUNK_SIZE = 1024 # TODO: * 1024
+HTTP_TIMEOUT_SEC = 10
 
 #
 # a new pybak client, for ('any' OS) x (any Python version 2.0+) x (common file systems).
@@ -59,13 +59,13 @@ def chunk_sender(fspec, offset, path_list, chunk, server_addr):
         'length': fspec.length,
         'offset': offset,
         }
-    ppy.prnt('>>> sending', offset, len(chunk), path_list, xheaders)
+    ppy.prnt('>>> sending %s +%s %s %s'% (offset, len(chunk), path_list, xheaders))
     http_client.post_data(
         server_addr[0],
         server_addr[1],
         '/sync',
         chunk,
-        _HTTP_TIMEOUT_SEC,
+        HTTP_TIMEOUT_SEC,
         xheaders
     )
 
@@ -105,7 +105,7 @@ def sync_one(fspec, offset, path_list, sender, chunk_size, server_addr, N):
 def server_request(manifest, server_addr):
     data = manifest.marshall()
     body = http_client.post_data(
-        server_addr[0], server_addr[1], '/query', data, _HTTP_TIMEOUT_SEC
+        server_addr[0], server_addr[1], '/query', data, HTTP_TIMEOUT_SEC
     )
     wanted = ws.WantedSyncUnmarshalled(body)
     return wanted
@@ -132,7 +132,7 @@ def sync_manifest(manifest, server_addr, N):
                 w['offset'],
                 util.from_wire_path_list(me['hex_path_list'], N),
                 chunk_sender,
-                _PYB_CHUNK_SIZE,
+                PYB_CHUNK_SIZE,
                 server_addr,
                 N
             )

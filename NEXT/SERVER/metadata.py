@@ -4,7 +4,8 @@ import json
 import os
 import fspec
 
-LATEST_VERSION = "v1" # must start with 'v' to distinguish from older versions.
+METADATA_JSON_EXT = 'mdj'
+LATEST_VERSION = "v1" # must start with 'v' to distinguish from older versions!!! :-(
 
 """
 Note: has to support saving older metadata files in a nested fashion.

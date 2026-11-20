@@ -33,7 +33,7 @@ _HTTP_CRLF = benc.a2b('\r\n')
 _HTTP_HEADER_END = benc.a2b('\r\n\r\n')
 _HTTP_SPACE = benc.a2b(' ')
 _HTTP_COLON = benc.a2b(':')
-_HTTP_EMPTY = benc.a2b('')
+_HTTP_EMPTY_BYTES = benc.a2b('')
 _HTTP_CONTENT_LENGTH = benc.a2b('content-length')
 _HTTP_TRANSFER_ENCODING = benc.a2b('transfer-encoding')
 _HTTP_RECV_SIZE = 65536
@@ -62,27 +62,26 @@ def recv_until_eof(sock):
         if not data:
             break
         parts.append(data)
-    return _HTTP_EMPTY.join(parts)
+    return _HTTP_EMPTY_BYTES.join(parts)
 
 
 def build_request(host, port, method, path, body, content_type, xheaders):
     """Request head + body as bytes. host, method, path, content_type: ASCII native str."""
     parts = []  # type: pk.PkList[benc.PpyAsciiStr]
-    if xheaders is not None:
-        for xk in xheaders.keys():
-            xv = xheaders[xk]
-            parts.append('%s: %s' % (xk, xv))
     parts.append('%s %s HTTP/1.0' % (method, path))
     parts.append('Host: %s:%d' % (host, port))
     parts.append('Content-Type: %s' % content_type)
     parts.append('Content-Length: %d' % len(body))
+    if xheaders is not None:
+        for xk in xheaders.keys():
+            xv = xheaders[xk]
+            parts.append('%s: %s' % (xk, xv))
     parts.append('Connection: close')
     head = ('\r\n'.join(parts) + '\r\n\r\n').encode('ascii')
     data = head + body
-    print('build_request', data)
     return data
 
-def _parse_response(data):
+def parse_response(data):
     # type: (benc.PpyBytes) -> pk.PkHttpResponse
     """Raw response bytes -> {'status': int, 'headers': {lowercased bytes: bytes}, 'body': bytes}."""
     end = data.find(_HTTP_HEADER_END)
@@ -111,13 +110,6 @@ def _parse_response(data):
                             (len(body), length))
         body = body[:length]
     return {'status': status, 'headers': headers, 'body': body}
-
-def parse_response(data):
-    try:
-        _parse_response(data)
-    except:
-        ppy.prntlog(PPY_ERROR, ppy.current_exception())
-        raise
 
 def http_request(host, port, method, path, body, content_type, timeout_seconds, xheaders):
     # type: (benc.PpyAsciiStr, int, benc.PpyAsciiStr, benc.PpyAsciiStr, benc.PpyBytes, benc.PpyAsciiStr, int) -> pk.PkHttpResponse
@@ -156,7 +148,6 @@ def post_data(host, port, path, data, timeout_seconds, xheaders=None):
         timeout_seconds,
         xheaders
     )
-    print('post_data', r)
     if r['status'] != 200:
         raise HttpError("HTTP %d from %s: %r" % (r['status'], path, r['body'][:200]))
     return r['body']
